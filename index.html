@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3 Veri Depolama</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Ethers.js Kütüphanesi -->
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Web3 Veri Portalı</h1>
+        <p id="status">Lütfen cüzdanınızı bağlayın.</p>
+        <button id="connectButton">Cüzdanı Bağla</button>
+
+        <div id="mainContent" class="hidden">
+            <div class="card">
+                <h3>Veri Gönder (store)</h3>
+                <input type="number" id="inputValue" placeholder="Bir sayı girin">
+                <button id="sendButton">Blockchain'e Kaydet</button>
+            </div>
+
+            <div class="card">
+                <h3>Verileri Görüntüle</h3>
+                <button id="refreshButton">Listeyi Güncelle</button>
+                <p>Toplam Kayıt: <span id="countDisplay">0</span></p>
+                <ul id="dataList"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const contractAddress = "0xa428C9E2071D2e76Da704D730B3C596967Fe2C62";
+        const contractABI = [
+            {"inputs":[{"internalType":"uint256","name":"num","type":"uint256"}],"name":"store","outputs":[],"stateMutability":"nonpayable","type":"function"},
+            {"inputs":[],"name":"getCount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"owner","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"retrieveAll","outputs":[{"internalType":"uint256[]","name":"","type":"uint256[]"}],"stateMutability":"view","type":"function"}
+        ];
+
+        let provider, signer, contract;
+
+        async function init() {
+            if (typeof window.ethereum !== 'undefined') {
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                
+                document.getElementById('connectButton').onclick = async () => {
+                    await provider.send("eth_requestAccounts", []);
+                    signer = provider.getSigner();
+                    contract = new ethers.Contract(contractAddress, contractABI, signer);
+                    
+                    document.getElementById('status').innerText = "Cüzdan Bağlandı: " + await signer.getAddress();
+                    document.getElementById('connectButton').classList.add('hidden');
+                    document.getElementById('mainContent').classList.remove('hidden');
+                    loadData();
+                };
+            } else {
+                alert("Lütfen MetaMask yükleyin!");
+            }
+        }
+
+        async function loadData() {
+            try {
+                const count = await contract.getCount();
+                const data = await contract.retrieveAll();
+                
+                document.getElementById('countDisplay').innerText = count.toString();
+                const list = document.getElementById('dataList');
+                list.innerHTML = "";
+                data.forEach(item => {
+                    let li = document.createElement('li');
+                    li.innerText = "Değer: " + item.toString();
+                    list.appendChild(li);
+                });
+            } catch (err) {
+                console.error("Veri çekme hatası:", err);
+            }
+        }
+
+        document.getElementById('sendButton').onclick = async () => {
+            const val = document.getElementById('inputValue').value;
+            if(!val) return;
+            try {
+                const tx = await contract.store(val);
+                document.getElementById('status').innerText = "İşlem gönderildi, onay bekleniyor...";
+                await tx.wait();
+                document.getElementById('status').innerText = "İşlem başarılı!";
+                loadData();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('status').innerText = "Hata oluştu.";
+            }
+        };
+
+        document.getElementById('refreshButton').onclick = loadData;
+
+        init();
+    </script>
+</body>
+</html>
